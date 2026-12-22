@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snowman Village</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="A bouncing snowman, a Christmas village at dusk and a super bauble.">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Snowman">
+<meta name="theme-color" content="#0a0c22">
+<meta property="og:title" content="Snowman Village"><meta property="og:description" content="Bounce, throw baubles, wreck the village."><meta property="og:image" content="https://xfedis.github.io/snowman-village/cover.jpg">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png"><link rel="manifest" href="manifest.json">
+<style>
+html,body{margin:0;height:100%;background:#0a0c22;overflow:hidden;position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+canvas{display:block;position:absolute;inset:0;outline:none;touch-action:none}
+#cover{position:absolute;inset:0;z-index:2;background:#0a0c22 url(cover.jpg) center 30%/cover;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;color:#fff3dc;font:600 17px -apple-system,system-ui,sans-serif;text-align:center;transition:opacity .7s;padding:0 24px calc(env(safe-area-inset-bottom) + 28px);box-sizing:border-box}
+@media (orientation:landscape){#cover{background-image:url(cover-wide.jpg);background-position:center 20%}}
+#cover:before{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#0a0c22e6 70%)}
+#cover>*{position:relative}
+#cover.gone{opacity:0;pointer-events:none}
+#bar{width:min(320px,76vw);height:16px;border-radius:9px;background:#eba829;border:3px solid #ffdb73;box-shadow:0 0 0 2px #40210580;overflow:hidden}
+#fill{height:100%;width:0;border-radius:8px;background:#db0a10;transition:width .2s}
+#msg{margin:12px 0 0;min-height:1.4em;text-shadow:0 1px 4px #000;white-space:pre-line}
+#go{display:none;border:2px solid #ffd98c;border-radius:16px;background:#a80d14;color:#fff3dc;font:700 22px -apple-system,system-ui,sans-serif;padding:15px 46px;touch-action:manipulation}
+#full{display:none;margin-top:12px;border:2px solid #ffd98c;border-radius:14px;background:#1a1d3ce6;color:#fff3dc;font:600 17px -apple-system,system-ui,sans-serif;padding:11px 26px;touch-action:manipulation}
+#how{display:none;position:absolute;inset:0;z-index:3;background:#0a0c22d9;align-items:center;justify-content:center;font:500 17px/1.4 -apple-system,system-ui,sans-serif;color:#fff3dc}
+#how>div{box-sizing:border-box;width:min(480px,92vw);max-height:94%;overflow:auto;background:#1a1d3c;border:2px solid #ffd98c;border-radius:20px;padding:16px 24px;text-align:center}
+#how b{color:#ffd98c}#how h2{margin:0 0 6px;font-size:21px}#how ol{margin:0 0 10px;padding-left:24px;text-align:left}#how li{margin:5px 0}#how svg{width:19px;height:22px;vertical-align:-4px}
+#how button{border:2px solid #ffd98c;border-radius:14px;background:#a80d14;color:#fff3dc;font:700 18px -apple-system,system-ui,sans-serif;padding:9px 34px}
+#tip{font-weight:400;font-size:14px;opacity:.85;margin-top:8px;text-shadow:0 1px 4px #000}
+#inset{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+</style>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="inset"></div>
+<div id="cover"><div id="bar"><div id="fill"></div></div><button id="go"></button><button id="full"></button><div id="msg"></div><div id="tip"></div></div>
+<div id="how"><div><h2></h2><ol></ol><button></button></div></div>
+<script>window.snowBuild = '1797972792';
+// models of the other worlds, fetched by the browser itself: far faster than one piece per frame (main.gd: fetch)
+window.snowPack = { got: 0, all: 0, state: 'idle', async load(name) {
+  this.got = 0; this.all = 0; this.state = 'busy';
+  try {
+    const r = await fetch(name + '.pck?v=' + snowBuild); if (!r.ok) throw new Error(r.status);
+    // straight into one block and then into the game's file system: extra copies are what makes a phone run out of memory
+    this.all = +r.headers.get('content-length') || 0; const reader = r.body.getReader(); let buf = new Uint8Array(this.all || 32e6);
+    for (;;) { const { done, value } = await reader.read(); if (done) break; if (this.got + value.length > buf.length) { const b = new Uint8Array(Math.ceil((this.got + value.length) * 1.3)); b.set(buf.subarray(0, this.got)); buf = b; } buf.set(value, this.got); this.got += value.length; }
+    if (this.all && this.got < this.all) throw new Error('incomplete');
+    window.snowEngine.copyToFS('/tmp/' + name + '.pck', this.got === buf.length ? buf.buffer : buf.slice(0, this.got).buffer); buf = null; this.state = 'ok';
+  } catch (e) { console.warn('pack', name, e); this.state = 'fail'; }
+} };</script>
+<script>
+const nl = (navigator.language || '').toLowerCase().startsWith('nl'), $ = id => document.getElementById(id);
+if (matchMedia('(pointer: coarse)').matches && devicePixelRatio > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2, configurable: true });   // sharper costs a lot and is hardly visible
+const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+document.documentElement.lang = nl ? 'nl' : 'en';
+// Keep hold of the engine's audio context: iOS only starts sound inside a tap, and stops it after a phone call or app switch.
+const contexts = [];
+for (const k of ['AudioContext', 'webkitAudioContext']) if (window[k]) { const C = window[k]; window[k] = class extends C { constructor(...a) { super(...a); contexts.push(this); } }; }
+const wake = () => { for (const c of contexts) if (c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); };
+for (const e of ['touchend', 'pointerup', 'click', 'keydown']) window.addEventListener(e, wake, { capture: true, passive: true });
+// Carols are ordinary audio files, played one after the other.
+const snowMusic = { list: ['jingle_bells', 'silent_night', 'deck_the_halls', 'o_tannenbaum', 'we_wish_you'], i: 0, want: true, started: false, el: new Audio(),
+  play() { if (this.want && this.started && !document.hidden) this.el.play().catch(() => {}); },
+  start() { this.started = true; this.el.src = 'music/' + this.list[0] + '.m4a'; this.play(); },
+  on(v) { this.want = v; v ? this.play() : this.el.pause(); } };
+snowMusic.el.addEventListener('ended', () => setTimeout(() => { snowMusic.i = (snowMusic.i + 1) % 5; snowMusic.el.src = 'music/' + snowMusic.list[snowMusic.i] + '.m4a'; snowMusic.play(); }, 2500));
+window.snowMusic = snowMusic;
+document.addEventListener('visibilitychange', () => { if (document.hidden) { snowMusic.el.pause(); contexts.forEach(c => c.suspend().catch(() => {})); } else { snowMusic.play(); wake(); } });
+// low power mode on a phone gives only 30 pictures per second; the game must not mistake that for being too slow
+window.snowRate = 60; { const at = []; const tick = n => { at.push(n); if (at.length < 25) return requestAnimationFrame(tick); const d = at.slice(1).map((x, i) => x - at[i]).sort((a, b) => a - b); if (d[4] > 28) window.snowRate = 30; }; requestAnimationFrame(tick); }
+window.safeInset = () => { const s = getComputedStyle($('inset')); return [s.paddingLeft, s.paddingTop, s.paddingRight, s.paddingBottom].map(parseFloat).join(',') + ',' + (window.devicePixelRatio || 1); };
+for (const e of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(e, ev => ev.preventDefault());
+document.addEventListener('touchmove', ev => ev.preventDefault(), { passive: false });
+// Full screen. Safari on iPhone only allows it for videos; there the game has to be started from the Home Screen.
+const alone = navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches, page = document.documentElement;
+const request = page.requestFullscreen || page.webkitRequestFullscreen, phone = /iP(hone|od)/.test(navigator.userAgent);
+window.snowFull = { mode: alone ? 'none' : request && !phone && (document.fullscreenEnabled || document.webkitFullscreenEnabled) ? 'api' : ios ? 'home' : 'none',
+  on: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
+  enter() { try { const p = request.call(page, { navigationUI: 'hide' }); if (p) p.catch(e => console.warn('full screen', e)); } catch (e) { console.warn('full screen', e); } },
+  toggle() {
+    if (this.mode === 'home') $('how').style.display = 'flex';
+    else if (this.mode === 'api') this.on() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : this.enter();
+  } };
+const share = '<svg viewBox="0 0 19 22" fill="none" stroke="#7ab8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8H3v12h13V8h-3M9.500 14V2M6 5l3.500-3.500L13 5"/></svg>';
+$('how').querySelector('h2').textContent = nl ? 'Spelen op volledig scherm' : 'Play in full screen';
+$('how').querySelector('ol').innerHTML = (nl ? ['Tik op <b>Deel</b> ' + share + ' in de balk van je browser. Zie je die niet, tik dan eerst op <b>\u2022\u2022\u2022</b>.', 'Kies <b>Zet op beginscherm</b> en laat de optie <b>webapp</b> aan staan.', 'Start het spel met het nieuwe icoon. De balken zijn dan weg.']
+  : ['Tap <b>Share</b> ' + share + ' in the bar of your browser. If you do not see it, tap <b>\u2022\u2022\u2022</b> first.', 'Choose <b>Add to Home Screen</b> and keep <b>Open as Web App</b> on.', 'Start the game with the new icon. The bars are gone.']).map(x => '<li>' + x + '</li>').join('');
+$('how').querySelector('button').textContent = nl ? 'Begrepen' : 'Got it';
+$('how').querySelector('button').addEventListener('click', () => { $('how').style.display = 'none'; });
+$('full').textContent = nl ? 'Volledig scherm' : 'Full screen'; $('full').addEventListener('click', () => snowFull.toggle());
+const say = t => { $('msg').textContent = t; };
+const fail = t => { $('bar').style.display = 'none'; say((nl ? 'Dit lukt niet op dit apparaat.\n' : 'This does not work on this device.\n') + t); };
+say(nl ? 'Het dorp wordt ingesneeuwd...' : 'Snow is falling on the village...');
+window.snowReady = () => {
+  $('bar').style.display = 'none'; $('go').style.display = 'block'; $('go').textContent = nl ? 'Spelen' : 'Play'; say('');
+  if (snowFull.mode === 'home') $('full').style.display = 'block';
+  // iOS bug (WebKit 336512): started while the phone lies on its side, a strip of the screen stays empty until you turn it once
+  const short = () => ios && alone && innerWidth > innerHeight && innerHeight < Math.min(screen.width, screen.height) - 20;
+  const hint = () => { $('tip').textContent = short() ? (nl ? 'Lege strook in beeld? Draai je telefoon even rechtop en weer terug.' : 'Empty strip on the screen? Turn your phone upright and back.') : ''; };
+  hint(); addEventListener('resize', hint);
+  window.snowState = 'ready';
+};
+$('go').addEventListener('click', () => { if (snowFull.mode === 'api' && !ios && matchMedia('(pointer: coarse)').matches) snowFull.enter(); wake(); snowMusic.start(); $('cover').classList.add('gone'); $('canvas').focus(); window.snowState = 'playing'; });
+</script>
+<script src="index.js"></script>
+<script>
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) fail(missing.join('\n'));
+else (window.snowEngine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":23043640,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4})).startGame({ onProgress: (a, b) => { if (b > 0) $('fill').style.width = Math.min(96, a / b * 96) + '%'; } }).catch(e => { console.error(e); fail(e.message || e); });
+</script>
+</body>
+</html>
+
